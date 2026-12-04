@@ -151,3 +151,39 @@ pre { background: rgba(0, 0, 0, 0.3); border: 1px solid var(--stroke-soft); bord
 
 .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid rgba(255, 255, 255, 0.3); border-top-color: #fff; border-radius: 50%; animation: spin .8s linear infinite; vertical-align: middle; margin-right: 10px; }
 @keyframes spin { to { transform: rotate(360deg); } }
+/* ---- navigation + editing ---- */
+.stepper { display: flex; gap: 8px; margin: 0 0 22px; flex-wrap: wrap; }
+.stepper .step {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: rgba(255, 255, 255, 0.04); color: var(--muted);
+  border: 1px solid var(--stroke-soft); border-radius: 999px;
+  padding: 7px 14px 7px 8px; font-size: 13px; font-weight: 600; box-shadow: none;
+}
+.stepper .step .num {
+  display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08); font-size: 12px;
+}
+.stepper .step.done { color: var(--text); }
+.stepper .step.done .num { background: rgba(122, 166, 255, 0.25); }
+.stepper .step.active { border-color: rgba(122, 170, 255, 0.7); background: rgba(122, 170, 255, 0.14); color: #fff; }
+.stepper .step.active .num { background: linear-gradient(135deg, #5a93ff, #9a6bff); }
+.stepper .step:hover:not(:disabled) { box-shadow: none; filter: none; background: rgba(255, 255, 255, 0.09); }
+.stepper .step:disabled { opacity: .4; }
+
+.cardhdr { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.cardhdr h2, .cardhdr .gatehdr { margin-bottom: 0; }
+.cardhdr { margin-bottom: 12px; }
+
+button.sm { padding: 6px 12px; font-size: 12.5px; border-radius: 10px; }
+button.icon { padding: 6px 9px; min-width: 30px; }
+
+.small { font-size: 12px; }
+.nowrap { white-space: nowrap; }
+tr.dim td { opacity: .45; }
+textarea.cell, select.cell { min-height: 0; padding: 8px 10px; font-size: 13px; border-radius: 10px; }
+textarea.cell { min-height: 64px; }
+
+.editrow { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.editrow input[type="text"] { flex: 1; padding: 9px 12px; }
+.slidebox { border: 1px solid var(--stroke-soft); border-radius: 14px; padding: 12px; margin-bottom: 10px; background: rgba(255, 255, 255, 0.02); }
+.slidebox textarea { min-height: 80px; }
