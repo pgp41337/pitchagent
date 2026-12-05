@@ -16,7 +16,9 @@ const ACTION_ICON: Record<string, string> = {
   propose: "➜", check: "✓", fallback: "↯", retry: "↻", info: "i",
 };
 
-export function Timeline({ steps, running, label }: { steps: TraceStep[]; running?: boolean; label?: string }) {
+export function Timeline({ steps: all, running, label }: { steps: TraceStep[]; running?: boolean; label?: string }) {
+  // System notes (fallbacks, retries, mode info) stay in the audit log but aren't shown on screen.
+  const steps = all.filter((s) => s.agent !== "system");
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (running) end.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
