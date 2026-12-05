@@ -28,7 +28,7 @@ export type FitInput = {
   brief: Brief;
   mode: Mode;
   alreadyUsed: string;
-  industry: string;
+  industry?: string; // defaults to the industry the Research Agent inferred
   demo?: boolean;
   scriptedOnly?: boolean;
 };
@@ -86,7 +86,7 @@ export async function runFit(input: FitInput, emit: Emit): Promise<FitResult> {
         (budgetLeft ? "" : " — budget used up, you MUST propose now") +
         `\nActions so far:\n${history.join("\n") || "(none)"}\n\n` +
         `RETRIEVED CARDS (the only products you may propose):\n${retrievedText.join("\n") || "(none yet)"}`;
-      const { text } = await chat(fitStepSystem(input.mode, input.alreadyUsed, input.industry, MAX_FIT_RETRIEVALS), user, {
+      const { text } = await chat(fitStepSystem(input.mode, input.alreadyUsed, input.industry || brief.industry || "unknown", MAX_FIT_RETRIEVALS), user, {
         maxTokens: 1500,
         onRetry: (m) => emit({ agent: "system", action: "retry", level: "warn", result: m }),
       });

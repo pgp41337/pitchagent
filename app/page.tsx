@@ -82,7 +82,6 @@ export default function Home() {
   const [scriptedOnly, setScriptedOnly] = useState(false);
   const [demoId, setDemoId] = useState(DEMO_COMPANIES[0].id);
   const [company, setCompany] = useState("");
-  const [industry, setIndustry] = useState(COMPANY.industries[0]);
   const [mode, setMode] = useState<Mode>("new_prospect");
   const [alreadyUsed, setAlreadyUsed] = useState("");
   const [notes, setNotes] = useState("");
@@ -126,7 +125,6 @@ export default function Home() {
   // pick demo company -> set its suggested inputs
   useEffect(() => {
     if (source !== "demo") return;
-    setIndustry(demoCo.industry);
     setMode(demoCo.suggestedMode);
     setAlreadyUsed(demoCo.suggestedAlreadyUsed);
   }, [source, demoId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -174,7 +172,7 @@ export default function Home() {
     setTrace([]); setBrief(null); setFits([]); setProposed([]); setBlocked([]); setFitNote("");
     setContent(null); setDraft(null); setFitsKeyAtContent(null); setLoadedFrom(null);
     setEditBrief(false); setEditFits(false); setEditOutreach(false); setShowTrace(false);
-    const inputs = { company: runCompany, industry, mode, alreadyUsed, notes, source, scriptedOnly: effectiveScripted };
+    const inputs = { company: runCompany, mode, alreadyUsed, notes, source, scriptedOnly: effectiveScripted };
     setAudit([{ at: now(), event: "run.start", data: { ...inputs, promptVersion: PROMPT_VERSION, model: status?.model } }]);
     setReached(1);
     goTo("running");
@@ -182,7 +180,7 @@ export default function Home() {
       setBusy("Research Agent is investigating…");
       const r = await streamPost<ResearchResult>("/api/research", { ...agentBody(), notes }, addStep);
       setBrief(r.brief);
-      log("research.result", { evidence: r.brief.evidence, sources: r.brief.sources.length, droppedUncited: r.brief.dropped_uncited });
+      log("research.result", { industry: r.brief.industry, evidence: r.brief.evidence, sources: r.brief.sources.length, droppedUncited: r.brief.dropped_uncited });
       await matchProducts(r.brief);
       setReached(2);
       setTimeout(() => goTo("gate1"), 700);
@@ -195,7 +193,7 @@ export default function Home() {
 
   async function matchProducts(b: Brief) {
     setBusy("Fit Agent is matching products…");
-    const f = await streamPost<FitResult>("/api/fit", { ...agentBody(), brief: b, mode, alreadyUsed, industry }, addStep);
+    const f = await streamPost<FitResult>("/api/fit", { ...agentBody(), brief: b, mode, alreadyUsed }, addStep);
     setProposed(f.fits);
     // approval-fatigue guard: low-confidence fits start UNticked
     setFits(f.fits.map((x) => ({ ...x, keep: x.confidence !== "low" })));
@@ -295,7 +293,7 @@ export default function Home() {
     const payload = {
       app: "portfolio-pitch-agent", version: 2, savedAt: now(), promptVersion: PROMPT_VERSION,
       source, scriptedOnly: effectiveScripted,
-      inputs: { company: runCompany, industry, mode, alreadyUsed, notes, demoId: source === "demo" ? demoId : undefined },
+      inputs: { company: runCompany, mode, alreadyUsed, notes, demoId: source === "demo" ? demoId : undefined },
       trace, brief, proposedFits: proposed, fits, blocked, fitNote,
       draftContent: draft, content: content && cleanContent(content), contentInfo,
       stats: editStats(),
@@ -319,12 +317,11 @@ export default function Home() {
       setSource(d.source === "demo" ? "demo" : "live");
       if (d.inputs?.demoId) setDemoId(d.inputs.demoId);
       setCompany(d.inputs?.company || "");
-      setIndustry(d.inputs?.industry || COMPANY.industries[0]);
       setMode(d.inputs?.mode || "new_prospect");
       setAlreadyUsed(d.inputs?.alreadyUsed || "");
       setNotes(d.inputs?.notes || "");
       setTrace(d.trace || []);
-      setBrief(d.brief);
+      setBrief({ industry: d.inputs?.industry || "unknown", ...d.brief });
       setProposed(d.proposedFits || []);
       setFits(d.fits || []);
       setBlocked(d.blocked || []);
@@ -438,10 +435,7 @@ export default function Home() {
                 <label>Target company name</label>
                 <input type="text" value={company} placeholder="e.g. Tata Motors" onChange={(e) => setCompany(e.target.value)}
                   onKeyDown={(e) => { if (e.key === "Enter" && company.trim()) runAgents(); }} />
-                <label>Target industry</label>
-                <select value={industry} onChange={(e) => setIndustry(e.target.value)}>
-                  {COMPANY.industries.map((i) => <option key={i} value={i}>{i}</option>)}
-                </select>
+                <p className="muted small" style={{ marginTop: 8 }}>The Research Agent works out the industry from what it finds — you can correct it at Gate 1.</p>
               </>
             ) : (
               <>
@@ -527,6 +521,7 @@ export default function Home() {
                   <div className="cardhdr">
                     <h2>Account brief — {runCompany}</h2>
                     <div className="row">
+                      <span className="pill" title="Inferred by the Research Agent">{brief.industry}</span>
                       <span className={`pill ${brief.evidence === "sufficient" ? "high" : "low"}`}>evidence {brief.evidence}</span>
                       <button className="secondary sm" onClick={() => {
                         if (editBrief) setBrief({ ...brief, engineering_challenges: cleanClaims(brief.engineering_challenges), recent_signals: cleanClaims(brief.recent_signals) });
@@ -538,6 +533,10 @@ export default function Home() {
 
                   {editBrief ? (
                     <div className="reveal">
+                      <label>Industry (inferred — correct it if wrong)</label>
+                      <input type="text" list="industries" value={brief.industry}
+                        onChange={(e) => setBrief({ ...brief, industry: e.target.value })} />
+                      <datalist id="industries">{COMPANY.industries.map((i) => <option key={i} value={i} />)}</datalist>
                       <label>Summary</label>
                       <textarea style={{ minHeight: 90 }} value={brief.summary.text}
                         onChange={(e) => setBrief({ ...brief, summary: { ...brief.summary, text: e.target.value } })} />
@@ -545,7 +544,7 @@ export default function Home() {
                         onChange={(c) => setBrief({ ...brief, engineering_challenges: c })} />
                       <ClaimEditor label="Signals" claims={brief.recent_signals}
                         onChange={(c) => setBrief({ ...brief, recent_signals: c })} />
-                      <p className="muted small">New lines show as “seller” instead of a citation. Changed the challenges? Re-run matching below.</p>
+                      <p className="muted small">New lines show as “seller” instead of a citation. Changed the industry or challenges? Re-run matching below.</p>
                     </div>
                   ) : (
                     <>

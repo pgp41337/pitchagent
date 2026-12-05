@@ -41,9 +41,12 @@ export function researchBriefSystem(): string {
     "- A claim with no supporting evidence must be LEFT OUT. Do not use background knowledge.\n" +
     "- Do NOT invent customers, numbers, quotes or products.\n" +
     "- engineering_challenges are problems the evidence points to; cite the evidence that points there.\n" +
-    "- If evidence is thin, say so in evidence_note rather than padding the brief.\n\n" +
+    "- If evidence is thin, say so in evidence_note rather than padding the brief.\n" +
+    `- industry: classify the company from the evidence. Use one of: ${COMPANY.industries.join(" | ")}` +
+    ' if it fits, otherwise a short label of your own (e.g. "aerospace").\n\n' +
     "Return ONLY valid JSON with this exact shape:\n" +
     "{\n" +
+    '  "industry": "...",\n' +
     '  "summary": {"text": "2-3 sentence overview", "src": [1]},\n' +
     '  "business_lines": [{"text": "...", "src": [1]}],\n' +
     '  "products_built": [{"text": "...", "src": [2]}],\n' +

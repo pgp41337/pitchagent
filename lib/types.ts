@@ -22,6 +22,7 @@ export type TraceStep = {
 };
 
 export type Brief = {
+  industry: string; // inferred by the Research Agent from the evidence; seller can edit at Gate 1
   summary: Claim;
   business_lines: Claim[];
   products_built: Claim[];

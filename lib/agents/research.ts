@@ -209,6 +209,7 @@ export async function runResearch(input: ResearchInput, emit: Emit): Promise<Bri
   const list = (xs: any) => (Array.isArray(xs) ? xs.map(fixClaim).filter(Boolean) as Claim[] : []);
   const summary = fixClaim(raw?.summary) || { text: "Not enough cited evidence to summarise this company.", src: [] };
   const brief: Brief = {
+    industry: String(raw?.industry || "").trim() || "unknown",
     summary,
     business_lines: list(raw?.business_lines),
     products_built: list(raw?.products_built),
@@ -226,7 +227,7 @@ export async function runResearch(input: ResearchInput, emit: Emit): Promise<Bri
 
   emit({
     agent: "research", action: "write-brief", driver: briefDriver,
-    result: `${all.length} cited claims from ${cited.size} sources` + (dropped ? ` · citation check dropped ${dropped} uncited claim(s)` : "") + ` · evidence ${brief.evidence}`,
+    result: `Industry: ${brief.industry} · ${all.length} cited claims from ${cited.size} sources` + (dropped ? ` · citation check dropped ${dropped} uncited claim(s)` : "") + ` · evidence ${brief.evidence}`,
     level: brief.evidence === "thin" || dropped ? "warn" : "info",
   });
   return brief;
@@ -240,6 +241,7 @@ function scriptedBrief(demo: DemoCompany, sources: Source[]) {
   const c = ([text, keys]: [string, string[]]) => ({ text, src: keys.map(idOf).filter((x) => x !== undefined) });
   const b = demo.script.brief;
   return {
+    industry: demo.industry,
     summary: c(b.summary),
     business_lines: b.business_lines.map(c),
     products_built: b.products_built.map(c),
