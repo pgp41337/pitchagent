@@ -1,16 +1,27 @@
 # Portfolio Pitch Agent (web app)
 
-A real, working multi-agent web app. A seller types a **company name**, and the app:
+A working multi-agent web app. A seller types a **company name**, and:
 
-1. **researches the real company** on the live web (Account Research agent),
-2. **matches real products** from a catalogue, with cited evidence (Technical Fit agent),
-3. **blocks any product that isn't real** (grounding gate — code, not the model),
-4. lets the seller **approve the fit (Gate 1)**,
-5. **drafts an email + 5-slide outline** from only the approved products,
-6. lets the seller **approve the outreach (Gate 2)** and download the package.
+1. the **Research Agent** runs a loop: each turn the LLM chooses its next action
+   (web search, read a page in full, or stop) based on what the last one
+   returned, until it has enough evidence or hits a hard cap;
+2. it writes a **cited brief**: every claim carries the numbers of the sources
+   it came from, and a code check removes any claim without one;
+3. the **Fit Agent** runs a second loop: it can't see the catalogue, so it
+   **retrieves** product cards one engineering problem at a time, then proposes
+   2-4 fits that each point at a claim in the brief;
+4. **code checks** (not the model) block any product that isn't an exact
+   catalogue name, wasn't retrieved, has no supporting claim, or the customer
+   already uses;
+5. the seller approves the fit (**Gate 1**); low-confidence matches start unticked;
+6. the app drafts an email + 5-slide outline from only the approved products, and
+   code checks that the draft mentions no other product;
+7. the seller approves the outreach (**Gate 2**) and downloads the run + audit log.
 
-No mock data. Built with **Next.js** and deploys to **Vercel**. The AI is **Groq
-(free)** and web search is **Tavily (free)**.
+Every agent decision is streamed to the screen as it happens ("Agents at work",
+and "What the agents did" at Gate 1), so the audience can see the loop.
+
+Built with **Next.js**, deploys to **Vercel**. LLM: **Groq** (free). Search: **Tavily** (free).
 
 > **The thesis (say this in your demo):** agents research and propose; the human
 > decides what is pitched and what is sent. That shift in decision rights, plus
@@ -22,20 +33,65 @@ No mock data. Built with **Next.js** and deploys to **Vercel**. The AI is **Groq
 
 ```
 app/
-  page.tsx              the seller's screen (input -> Gate 1 -> Gate 2 -> done)
+  page.tsx              the seller's screen (inputs -> agents -> Gate 1 -> Gate 2 -> package)
+  components.tsx        agent timeline, citations, claim editors
   layout.tsx, globals.css
   api/
-    research/route.ts   Account Research agent (Tavily + Groq)
-    fit/route.ts        Technical Fit agent + grounding gate
-    content/route.ts    Content step (email + slides)
+    research/route.ts   Research Agent (streams each step)
+    fit/route.ts        Fit Agent + code checks (streams each step)
+    content/route.ts    Content step (email + slides) + product check
+    status/route.ts     which API keys are configured (never returns them)
 lib/
-  catalogue.ts          REAL product cards + the grounding check
-  llm.ts                Groq client (free LLM)
-  tavily.ts             web search (free)
-  prompts.ts            the agent prompts (log these in your appendix)
-  config.ts             the ONLY company-specific file — swap to retarget
-  types.ts
+  agents/research.ts    the research loop, citation check, fallbacks
+  agents/fit.ts         the retrieval loop, grounding/evidence/expansion checks
+  agents/content.ts     one generation + template fallback
+  catalogue.ts          REAL product cards, BM25 retrieval, grounding check
+  demo/world.ts         DEMO MODE: two fictional companies + simulated web pages
+  llm.ts                Groq client with retry + model fallback
+  tavily.ts             web search + page fetch
+  prompts.ts            the agent prompts, version 2 (log these in your appendix)
+  config.ts             company settings + agent budgets (step caps, time limit)
+  stream.ts, types.ts
 ```
+
+## Demo mode (use it when APIs fail, or as your safe first demo)
+
+Switch **Live web → Demo · simulated** on the first screen. You get two
+**fictional** companies with a small simulated web (every URL is on a `.example`
+domain, and the screen shows a SIMULATED DATA badge):
+
+- **Voltara Motors**: EV maker, new prospect. Planted lead: a battery
+  thermal-runaway job post that only turns up once the agent searches for jobs.
+- **Nexacore Semiconductor**: AI-chip company, expansion mode (already uses
+  VCS + PrimeTime). Planted lead: a 3D-stacked-die thermal job post.
+
+Two drivers:
+- **LLM decides**: the real agent loop and the real LLM, only the search tool
+  points at the simulated pages. If Groq fails mid-run, it switches to the script
+  and says so on screen.
+- **Scripted · no API calls**: a pre-planned run that needs no keys at all.
+  Use this if Groq is rate-limited during the presentation.
+
+Be honest about which one you're showing: the trace labels every step
+"LLM decided", "scripted" or "code".
+
+## When things fail
+
+| Failure | What happens |
+|---|---|
+| Groq rate limit (429) | waits the suggested time, retries, then tries the next model in `GROQ_FALLBACK_MODELS` |
+| Groq down mid-research (live) | falls back to the fixed 2-search pipeline, labelled on screen |
+| Groq down at Fit (live) | code-only matching by retrieval, every fit marked **low** confidence |
+| Groq down at Content | template email + slides from the approved fits, with a warning |
+| Groq unavailable (demo) | scripted driver takes over from the step it reached |
+| Tavily missing/out of quota | no web evidence; the brief is marked **evidence thin**, never padded from model memory |
+| Slow APIs | hard step caps + a 35 s agent time budget (Vercel limit is 60 s) |
+| Everything down on demo day | **Load saved run** (first screen): replay a run you downloaded earlier |
+
+**Before your presentation:** do 3-4 real live runs, download each one
+(**Download run + audit log**), and keep the files. If the APIs fail live,
+load one and walk through it. It's a real recorded run, and the app shows a
+REPLAY badge.
 
 ---
 
@@ -119,16 +175,20 @@ lib/
 
 ## How it stays honest (for the integrity section)
 
-- The brief is built only from **real web results**, and every source URL is shown.
-- The fit agent may only name products from `lib/catalogue.ts`; the **code**
-  grounding gate drops anything else — the model cannot invent a product.
-- Evidence for each fit is a **fact quoted from the brief**, not an invented case study.
+- Every claim in the brief cites the sources it came from; a **code** check
+  removes uncited claims. No source → the brief says "evidence thin".
+- The Fit Agent only sees products it retrieved, and a **code** grounding gate
+  allows only exact catalogue names. The model cannot invent a product.
+- Each fit's evidence is the **brief claim it pointed to, copied by code**, with
+  that claim's citations, not text the model wrote.
+- Low-confidence fits start unticked; seller edits and approvals are logged.
 - Nothing sends; the app only prepares a draft for the human.
+- Demo-mode data is fictional and labelled SIMULATED everywhere.
 
 ## Retarget to another company
 
 Edit `lib/config.ts` (name, product lines, industries) and replace the cards in
-`lib/catalogue.ts`. Nothing else changes.
+`lib/catalogue.ts`. (Demo mode also has its own fictional companies in `lib/demo/world.ts`.)
 
 ## Troubleshooting
 
@@ -142,6 +202,6 @@ Edit `lib/config.ts` (name, product lines, industries) and replace the cards in
 
 ## Appendix (required by the brief)
 
-All prompts are in `lib/prompts.ts` (version 1) — copy them into your appendix.
-Save a few downloaded run JSONs as sample outputs, include your eval sheet, and
+All prompts are in `lib/prompts.ts` (version 2) — copy them into your appendix.
+Save a few downloaded run JSONs as sample outputs (they include the full agent trace and audit log), include your eval sheet, and
 the deployed URL. Show real runs, including failures. Don't fabricate outputs.

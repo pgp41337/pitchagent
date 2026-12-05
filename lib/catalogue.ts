@@ -125,23 +125,76 @@ export const CATALOGUE: ProductCard[] = [
 ];
 
 export const PRODUCT_NAMES = CATALOGUE.map((c) => c.name);
+export const cardByName = (n: string) => CATALOGUE.find((c) => c.name === n);
 
-// A compact text block the fit agent reads as its only allowed product source.
-export function catalogueText(): string {
-  return CATALOGUE.map(
-    (c) =>
-      `- ${c.name} [${c.portfolio}] — domain: ${c.domain}; industries: ${c.industries.join(
-        ", "
-      )}; solves: ${c.solves}; buyer roles: ${c.roles}; source: ${c.url}`
-  ).join("\n");
+const shortName = (n: string) => n.replace(/^(ansys|synopsys)\s+/i, "");
+const norm = (s: string) => (s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+// ---------------------------------------------------------------------------
+// RETRIEVAL (the "R" in RAG). Lexical BM25 over the product cards. The Fit
+// Agent calls this as a tool with its own queries; it only ever sees the
+// cards that come back, never the whole catalogue.
+// ---------------------------------------------------------------------------
+const STOP = new Set(
+  "a an and or the of for to in on with by from is are be at as their its they this that how simulation design".split(" ")
+);
+const stem = (t: string) => t.replace(/(ing|ies|es|s)$/, "");
+const tokens = (s: string) =>
+  norm(s).split(" ").filter((t) => t.length > 1 && !STOP.has(t)).map(stem);
+const cardText = (c: ProductCard) =>
+  [c.name, c.domain, c.industries.join(" "), c.solves, c.solves, c.roles].join(" ");
+const DOCS = CATALOGUE.map((c) => tokens(cardText(c)));
+const AVG_LEN = DOCS.reduce((a, d) => a + d.length, 0) / DOCS.length;
+const DF = new Map<string, number>();
+for (const d of DOCS) for (const t of new Set(d)) DF.set(t, (DF.get(t) || 0) + 1);
+
+export function retrieve(query: string, k = 3): ProductCard[] {
+  const q = [...new Set(tokens(query))];
+  const N = DOCS.length, k1 = 1.4, b = 0.75;
+  return DOCS.map((d, i) => {
+    let score = 0;
+    for (const t of q) {
+      const tf = d.filter((x) => x === t).length;
+      if (!tf) continue;
+      const df = DF.get(t) || 0;
+      const idf = Math.log(1 + (N - df + 0.5) / (df + 0.5));
+      score += idf * ((tf * (k1 + 1)) / (tf + k1 * (1 - b + (b * d.length) / AVG_LEN)));
+    }
+    return { i, score };
+  })
+    .filter((s) => s.score > 0.5)
+    .sort((a, b) => b.score - a.score)
+    .filter((s, _, arr) => s.score >= arr[0].score * 0.45) // drop weak tail matches
+    .slice(0, k)
+    .map((s) => CATALOGUE[s.i]);
 }
 
-// The grounding gate: keep only fits whose product is a real catalogue name.
-export function groundingCheck<T extends { product: string }>(fits: T[]) {
-  const allowed = new Set(PRODUCT_NAMES.map((n) => n.toLowerCase()));
-  const kept = fits.filter((f) => allowed.has((f.product || "").toLowerCase()));
-  const blocked = fits
-    .filter((f) => !allowed.has((f.product || "").toLowerCase()))
-    .map((f) => f.product);
-  return { kept, blocked };
+export function cardLine(c: ProductCard): string {
+  return `- ${c.name} [${c.portfolio}] — domain: ${c.domain}; industries: ${c.industries.join(
+    ", "
+  )}; solves: ${c.solves}; buyer roles: ${c.roles}`;
+}
+
+// ---------------------------------------------------------------------------
+// GROUNDING GATE — deterministic code, not the model. A product survives only
+// if its name is EXACTLY a catalogue name (vendor prefix optional, case and
+// punctuation ignored). No fuzzy or substring matching.
+// ---------------------------------------------------------------------------
+export function canonicalProduct(name: string): string | null {
+  const n = norm(name);
+  if (!n) return null;
+  for (const p of PRODUCT_NAMES) if (norm(p) === n || norm(shortName(p)) === n) return p;
+  return null;
+}
+
+// Catalogue products mentioned in a piece of text (used to check that the
+// drafted email/slides only mention approved products).
+const GENERIC_SHORT = new Set(["fluent", "mechanical"]); // ordinary English words
+export function productsMentioned(text: string): string[] {
+  const t = ` ${norm(text)} `;
+  return PRODUCT_NAMES.filter((p) => {
+    if (t.includes(` ${norm(p)} `)) return true;
+    const s = norm(shortName(p));
+    return !GENERIC_SHORT.has(s) && t.includes(` ${s} `);
+  });
 }

@@ -1,38 +1,22 @@
-// POST /api/content  —  the Content step. Drafts personas + email + slides
-// from ONLY the seller-approved products.
+// POST /api/content — the Content step. Drafts personas + email + slides from
+// ONLY the seller-approved products, then checks the draft in code.
 
-import { NextRequest, NextResponse } from "next/server";
-import { chat, extractJson } from "@/lib/llm";
-import { contentSystem } from "@/lib/prompts";
-import type { Content, Fit } from "@/lib/types";
+import { NextRequest } from "next/server";
+import { runContent } from "@/lib/agents/content";
+import type { Fit } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
 export async function POST(req: NextRequest) {
   try {
-    const { company, approvedFits } = await req.json();
+    const { company, approvedFits, scriptedOnly } = await req.json();
     const fits: Fit[] = Array.isArray(approvedFits) ? approvedFits : [];
     if (fits.length === 0) {
-      return NextResponse.json(
-        { error: "at least one approved product is required" },
-        { status: 400 }
-      );
+      return Response.json({ error: "at least one approved product is required" }, { status: 400 });
     }
-
-    const system = contentSystem(JSON.stringify(fits, null, 2));
-    const user = `Company: ${company}`;
-    const content = extractJson<Content>(await chat(system, user));
-
-    content.personas = content.personas || [];
-    content.email = content.email || { subject: "", body: "" };
-    content.slides = content.slides || [];
-
-    return NextResponse.json({ content });
+    return Response.json(await runContent(String(company || ""), fits, { scriptedOnly: !!scriptedOnly }));
   } catch (e: any) {
-    return NextResponse.json(
-      { error: e?.message || "content failed" },
-      { status: 500 }
-    );
+    return Response.json({ error: e?.message || "content failed" }, { status: 500 });
   }
 }
