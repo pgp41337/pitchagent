@@ -90,7 +90,7 @@ export async function runFit(input: FitInput, emit: Emit): Promise<FitResult> {
         `\nActions so far:\n${history.join("\n") || "(none)"}\n\n` +
         `RETRIEVED CARDS (the only products you may propose):\n${retrievedText.join("\n") || "(none yet)"}`;
       const { text } = await chat(fitStepSystem(input.mode, input.alreadyUsed, input.industry || brief.industry || "unknown", MAX_FIT_RETRIEVALS), user, {
-        maxTokens: 1500,
+        maxTokens: 2500,
         onRetry: (m) => emit({ agent: "system", action: "retry", level: "warn", result: m }),
       });
       const a = extractJson<Action>(text);

@@ -130,7 +130,7 @@ export async function runResearch(input: ResearchInput, emit: Emit): Promise<Bri
           `Company: ${company}\nTool calls used: ${steps} of ${MAX_RESEARCH_STEPS}\n\n` +
           `Actions so far:\n${history.join("\n") || "(none)"}\n\nEVIDENCE:\n${evidenceText()}`;
         const { text } = await chat(researchStepSystem(MAX_RESEARCH_STEPS), user, {
-          maxTokens: 600,
+          maxTokens: 1500,
           onRetry: (m) => emit({ agent: "system", action: "retry", level: "warn", result: m }),
         });
         const a = extractJson<Action>(text);
