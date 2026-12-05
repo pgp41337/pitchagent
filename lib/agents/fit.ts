@@ -20,7 +20,10 @@ import { demoCompany } from "../demo/world";
 import { sleep, type Emit } from "../stream";
 import type { Blocked, Brief, Claim, Fit, FitResult, Mode } from "../types";
 
-type Proposed = { challenge?: string; product?: string; why?: string; evidence_ids?: string[]; confidence?: string };
+type Proposed = {
+  challenge?: string; product?: string; why?: string; evidence_ids?: string[]; confidence?: string;
+  recommend?: string; recommend_reason?: string; lead?: boolean;
+};
 type Action = { action: "retrieve" | "propose"; query?: string; reason?: string; fits?: Proposed[]; note?: string };
 
 export type FitInput = {
@@ -131,6 +134,7 @@ export async function runFit(input: FitInput, emit: Emit): Promise<FitResult> {
     proposed = demo.script.fit.fits.map((f) => ({
       challenge: f.challenge, product: f.product, why: f.why,
       evidence_ids: [`C${f.claim + 1}`], confidence: f.confidence,
+      recommend: f.recommend, recommend_reason: f.recommend_reason, lead: !!f.lead,
     }));
     note = demo.script.fit.note;
     emit({ agent: "fit", action: "propose", driver: "scripted", reason: note, result: `${proposed.length} fit(s) proposed` });
@@ -142,6 +146,7 @@ export async function runFit(input: FitInput, emit: Emit): Promise<FitResult> {
         challenge: c.text, product: top.name,
         why: "Matched by catalogue retrieval only (LLM unavailable) — check carefully.",
         evidence_ids: [`C${i + 1}`], confidence: "low",
+        recommend: "hold", recommend_reason: "No LLM judgement was applied — review the evidence before pitching.",
       });
     });
     note = "Code-only fallback: no LLM judgement was applied to these matches.";
@@ -166,6 +171,10 @@ export async function runFit(input: FitInput, emit: Emit): Promise<FitResult> {
       .filter(Boolean);
     if (!ev.length) { blocked.push({ product: name, reason: "no supporting claim in the brief" }); continue; }
     const conf = (["high", "medium", "low"].includes(String(p.confidence)) ? p.confidence : "low") as Fit["confidence"];
+    // Code rule: a low-confidence fit is always "hold", whatever the model said.
+    const hold = conf === "low" || p.recommend === "hold";
+    const reason = String(p.recommend_reason || "").trim() ||
+      (hold ? "Low confidence — the evidence is indirect." : "Supported by a cited claim in the brief.");
     fits.push({
       challenge: String(p.challenge || ev[0].text),
       product: name,
@@ -173,16 +182,23 @@ export async function runFit(input: FitInput, emit: Emit): Promise<FitResult> {
       evidence: ev.map((c) => c.text).join(" · "),
       evidence_src: [...new Set(ev.flatMap((c) => c.src))],
       confidence: conf,
+      recommend: hold ? "hold" : "pitch",
+      recommend_reason: conf === "low" && p.recommend !== "hold" ? `Low confidence — ${reason.charAt(0).toLowerCase()}${reason.slice(1)}` : reason,
+      lead: !hold && !!p.lead,
     });
   }
   const finalFits = fits.slice(0, MAX_FITS);
+  // exactly one lead among the pitched fits (code enforces what the prompt asks)
+  const pitched = finalFits.filter((f) => f.recommend === "pitch");
+  const firstLead = pitched.find((f) => f.lead) || pitched.find((f) => f.confidence === "high") || pitched[0];
+  finalFits.forEach((f) => { f.lead = f === firstLead; });
   if (finalFits.length < MIN_FITS) note = (note ? note + " " : "") + `Evidence is thin — only ${finalFits.length} supported fit(s).`;
 
   emit({
     agent: "grounding", action: "check", driver: "code",
     level: blocked.length ? "warn" : "info",
     result:
-      `${finalFits.length} kept · ${blocked.length} blocked` +
+      `${finalFits.length} kept (${pitched.length} pitch · ${finalFits.length - pitched.length} hold) · ${blocked.length} blocked` +
       (blocked.length ? `\n${blocked.map((b) => `✕ ${b.product}: ${b.reason}`).join("\n")}` : "") +
       `\nChecked against ${PRODUCT_NAMES.length} catalogue products.`,
   });

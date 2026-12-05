@@ -31,7 +31,10 @@ export type DemoCompany = {
     };
     fit: {
       retrievals: { query: string; reason: string }[];
-      fits: { challenge: string; product: string; why: string; claim: number; confidence: "high" | "medium" | "low" }[];
+      fits: {
+        challenge: string; product: string; why: string; claim: number; confidence: "high" | "medium" | "low";
+        recommend: "pitch" | "hold"; recommend_reason: string; lead?: boolean;
+      }[];
       note: string;
     };
   };
@@ -98,12 +101,12 @@ const VOLTARA: DemoCompany = {
         { query: "crash safety impact simulation", reason: "C4 — fewer physical crash prototypes." },
       ],
       fits: [
-        { challenge: "Battery thermal propagation and fast-charge cooling", product: "Ansys Fluent", why: "CFD and conjugate heat transfer for cold-plate cooling and thermal propagation.", claim: 0, confidence: "high" },
-        { challenge: "Battery enclosure vibration fatigue", product: "Ansys Mechanical", why: "Fatigue and vibration analysis of the brackets that failed in the field.", claim: 1, confidence: "high" },
-        { challenge: "77 GHz radar behind bumper fascia", product: "Ansys HFSS", why: "Simulates radar antenna performance, radome attenuation and EMI/EMC.", claim: 2, confidence: "medium" },
-        { challenge: "Fewer physical crash prototypes", product: "Ansys LS-DYNA", why: "Explicit crash simulation for side-impact and battery-intrusion cases.", claim: 3, confidence: "medium" },
+        { challenge: "Battery thermal propagation and fast-charge cooling", product: "Ansys Fluent", why: "CFD and conjugate heat transfer for cold-plate cooling and thermal propagation.", claim: 0, confidence: "high", recommend: "pitch", recommend_reason: "Directly named in the Ridge launch and backed by a staffed thermal-runaway role.", lead: true },
+        { challenge: "Battery enclosure vibration fatigue", product: "Ansys Mechanical", why: "Fatigue and vibration analysis of the brackets that failed in the field.", claim: 1, confidence: "high", recommend: "pitch", recommend_reason: "A 3,200-van recall makes durability validation urgent." },
+        { challenge: "77 GHz radar behind bumper fascia", product: "Ansys HFSS", why: "Simulates radar antenna performance, radome attenuation and EMI/EMC.", claim: 2, confidence: "medium", recommend: "pitch", recommend_reason: "A live hiring need, though only one job post supports it." },
+        { challenge: "Fewer physical crash prototypes", product: "Ansys LS-DYNA", why: "Explicit crash simulation for side-impact and battery-intrusion cases.", claim: 3, confidence: "medium", recommend: "hold", recommend_reason: "They just opened their own crash centre — lower urgency than thermal and durability; raise it in a later meeting." },
       ],
-      note: "Four challenges, each tied to a cited claim.",
+      note: "Four supported fits; holding back crash simulation for now.",
     },
   },
 };
@@ -165,12 +168,12 @@ const NEXACORE: DemoCompany = {
         { query: "test fault coverage safety-critical chips", reason: "C4 — ISO 26262 automotive chip." },
       ],
       fits: [
-        { challenge: "Integrating four chiplets + HBM", product: "Synopsys 3DIC Compiler", why: "Designs and integrates multi-die / 3D-stacked systems.", claim: 0, confidence: "high" },
-        { challenge: "3D-stack thermal hotspots", product: "Ansys Icepak", why: "Electronics cooling for stacked dies, lids and server airflow.", claim: 1, confidence: "high" },
-        { challenge: "3 nm IR drop / EM signoff", product: "Synopsys RedHawk-SC", why: "Power integrity and thermal-aware signoff at advanced nodes.", claim: 2, confidence: "high" },
-        { challenge: "ISO 26262 test coverage", product: "Synopsys TestMAX", why: "DFT and fault coverage for safety-critical automotive chips.", claim: 3, confidence: "medium" },
+        { challenge: "Integrating four chiplets + HBM", product: "Synopsys 3DIC Compiler", why: "Designs and integrates multi-die / 3D-stacked systems.", claim: 0, confidence: "high", recommend: "pitch", recommend_reason: "The X2 tape-out is a four-chiplet design — multi-die integration is central to their roadmap." },
+        { challenge: "3D-stack thermal hotspots", product: "Ansys Icepak", why: "Electronics cooling for stacked dies, lids and server airflow.", claim: 1, confidence: "high", recommend: "pitch", recommend_reason: "Power density doubled and they are hiring for exactly this problem.", lead: true },
+        { challenge: "3 nm IR drop / EM signoff", product: "Synopsys RedHawk-SC", why: "Power integrity and thermal-aware signoff at advanced nodes.", claim: 2, confidence: "high", recommend: "pitch", recommend_reason: "A Power Integrity Lead role for 3 nm signoff is open now." },
+        { challenge: "ISO 26262 test coverage", product: "Synopsys TestMAX", why: "DFT and fault coverage for safety-critical automotive chips.", claim: 3, confidence: "medium", recommend: "hold", recommend_reason: "The automotive chip is a new programme backed by one announcement — revisit once it ramps." },
       ],
-      note: "Expansion mode: none of these overlap with VCS or PrimeTime.",
+      note: "Expansion mode: none overlap with VCS or PrimeTime; holding back test until the automotive programme ramps.",
     },
   },
 };

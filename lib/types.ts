@@ -41,17 +41,17 @@ export type Fit = {
   evidence: string; // the brief claim (verbatim) that justifies the match
   evidence_src: number[]; // the sources behind that claim
   confidence: "high" | "medium" | "low";
+  recommend: "pitch" | "hold"; // the agent's advice to the seller
+  recommend_reason: string; // why — grounded in the brief, never sales-outcome guesses
+  lead: boolean; // the one product the agent would open with
 };
 
 export type Blocked = { product: string; reason: string };
 
-export type Persona = { role: string; angle: string };
+export type Persona = { role: string; angle: string; products: string[] };
+export type Email = { subject: string; body: string };
 export type Slide = { title: string; bullets: string[] };
-export type Content = {
-  personas: Persona[];
-  email: { subject: string; body: string };
-  slides: Slide[];
-};
+export type Driver = "llm" | "template" | "scripted";
 
 // What the streaming endpoints send, one JSON object per line.
 export type StreamMsg<T> =
@@ -61,7 +61,9 @@ export type StreamMsg<T> =
 
 export type ResearchResult = { brief: Brief };
 export type FitResult = { fits: Fit[]; blocked: Blocked[]; note: string };
-export type ContentResult = { content: Content; warnings: string[]; driver: "llm" | "template" | "scripted" };
+export type PersonasResult = { personas: Persona[]; warnings: string[]; driver: Driver };
+export type EmailResult = { email: Email; warnings: string[]; driver: Driver };
+export type SlidesResult = { slides: Slide[]; warnings: string[]; driver: Driver };
 
 // Client-side audit log entry (inputs, agent outputs, edits, approvals).
 export type AuditEvent = { at: string; event: string; data?: unknown };

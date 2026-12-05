@@ -86,32 +86,54 @@ export function fitStepSystem(
     '(e.g. ["C3"]). If no claim supports a product, DROP it — do not pad the list.\n' +
     "4. confidence: high = the claim names the problem directly; medium = reasonable " +
     "inference from the claim; low = weak or indirect.\n" +
-    `5. Propose ${MIN_FITS}-${MAX_FITS} fits. If evidence is thin, propose fewer and explain in note.\n\n` +
+    `5. Propose ${MIN_FITS}-${MAX_FITS} fits. If evidence is thin, propose fewer and explain in note.\n` +
+    '6. Advise the seller on each fit: recommend "pitch" or "hold". Recommend hold when the ' +
+    "evidence is indirect, the problem looks lower-priority than the others, or it overlaps a stronger " +
+    "fit. recommend_reason is one short sentence grounded in the brief. Do NOT guess deal size, budget " +
+    "or likelihood of buying — you have no such data.\n" +
+    "7. Mark exactly one pitched fit as lead: true — the one to open the conversation with.\n\n" +
     "A fit: " +
-    '{"challenge":"...","product":"<exact retrieved name>","why":"...","evidence_ids":["C2"],"confidence":"high|medium|low"}\n\n' +
+    '{"challenge":"...","product":"<exact retrieved name>","why":"...","evidence_ids":["C2"],' +
+    '"confidence":"high|medium|low","recommend":"pitch|hold","recommend_reason":"...","lead":false}\n\n' +
     "Return ONLY one JSON object: your next action."
   );
 }
 
-// ---------------- Content step (fixed, one generation) ----------------
-export function contentSystem(approvedFits: string): string {
+// ---------------- Content steps (fixed, one generation each) ----------------
+const RULES =
+  "Use ONLY the approved products and facts below. Do NOT mention any other product. " +
+  "Do not invent customer names, numbers, or personal contact details.\n";
+
+export function personasSystem(approvedFits: string): string {
   return (
-    `You are an account executive at ${COMPANY.name} writing a first-contact ` +
-    "package. Use ONLY the approved products and facts below. Do NOT mention any other " +
-    "product. Do not invent customer names, numbers, or personal contact details.\n\n" +
-    "Produce:\n" +
-    "1. 2-3 target roles to approach, each with a one-line angle.\n" +
-    "2. A personalised first-touch email (<=150 words). No pricing. End with a " +
-    "soft call to action. Use [name] and [you] as placeholders.\n" +
-    "3. A 5-slide pitch outline (title + 2-3 bullets per slide).\n\n" +
+    `You are an account executive at ${COMPANY.name}. ${RULES}` +
+    "Suggest 2-3 buyer personas (job roles) at the target company to approach. Each persona " +
+    "owns some of the approved products' problems. For each: role, a one-line angle (why they " +
+    "would care, from the evidence), and products (exact names from the approved list that matter to them).\n\n" +
     "Return ONLY valid JSON:\n" +
-    "{\n" +
-    '  "personas": [{"role": "...", "angle": "..."}],\n' +
-    '  "email": {"subject": "...", "body": "..."},\n' +
-    '  "slides": [{"title": "...", "bullets": ["..."]}]\n' +
-    "}\n\n" +
-    "=== APPROVED PRODUCTS / FITS ===\n" +
-    approvedFits +
-    "\n=== END ==="
+    '{"personas": [{"role": "...", "angle": "...", "products": ["<exact approved name>"]}]}\n\n' +
+    "=== APPROVED FITS ===\n" + approvedFits + "\n=== END ==="
+  );
+}
+
+export function emailSystem(approvedFits: string, persona: string): string {
+  return (
+    `You are an account executive at ${COMPANY.name} writing a first-touch email to ONE person. ${RULES}` +
+    "Write for the persona below: their problems, their language. Lead with the fit marked lead if it " +
+    "is one of theirs. Mention only the persona's products. <=150 words, no pricing, end with a soft " +
+    "call to action. Use [name] and [you] as placeholders.\n\n" +
+    'Return ONLY valid JSON: {"subject": "...", "body": "..."}\n\n' +
+    "=== PERSONA ===\n" + persona + "\n=== APPROVED FITS ===\n" + approvedFits + "\n=== END ==="
+  );
+}
+
+export function slidesSystem(approvedFits: string, persona: string): string {
+  return (
+    `You are an account executive at ${COMPANY.name} preparing a 5-slide outline for the first ` +
+    `meeting with the persona below (if they reply to the email). ${RULES}` +
+    "Each slide: a title and 2-3 bullets. Focus on the persona's products; other approved products " +
+    "may appear briefly at the end as 'also relevant'.\n\n" +
+    'Return ONLY valid JSON: {"slides": [{"title": "...", "bullets": ["..."]}]}\n\n' +
+    "=== PERSONA ===\n" + persona + "\n=== APPROVED FITS ===\n" + approvedFits + "\n=== END ==="
   );
 }

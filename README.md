@@ -13,10 +13,18 @@ A working multi-agent web app. A seller types a **company name**, and:
 4. **code checks** (not the model) block any product that isn't an exact
    catalogue name, wasn't retrieved, has no supporting claim, or the customer
    already uses;
-5. the seller approves the fit (**Gate 1**); low-confidence matches start unticked;
-6. the app drafts an email + 5-slide outline from only the approved products, and
-   code checks that the draft mentions no other product;
-7. the seller approves the outreach (**Gate 2**) and downloads the run + audit log.
+5. for each product the agent **advises pitch or hold back**, with a one-line reason
+   from the evidence (it never guesses deal size or buying likelihood). Held-back
+   products start unticked and one product is marked **lead with this**;
+6. the seller approves the fit (**Gate 1**). Any time they go against the agent's
+   advice, it's logged as an override;
+7. the app suggests 2-3 **personas**, the seller **picks one**, and the email is
+   drafted for that person from only their approved products. The seller approves
+   it at **Gate 2**;
+8. a separate **Slides** step builds a 5-slide outline for the first meeting with
+   that persona;
+9. the package (email, slides, full audit log) is ready to copy and download.
+   Code checks every draft for unapproved products.
 
 Every agent decision is streamed to the screen as it happens ("Agents at work",
 and "What the agents did" at Gate 1), so the audience can see the loop.
@@ -33,18 +41,18 @@ Built with **Next.js**, deploys to **Vercel**. LLM: **Groq** (free). Search: **T
 
 ```
 app/
-  page.tsx              the seller's screen (inputs -> agents -> Gate 1 -> Gate 2 -> package)
+  page.tsx              the seller's screen (inputs -> agents -> Gate 1 -> persona + email (Gate 2) -> slides -> package)
   components.tsx        agent timeline, citations, claim editors
   layout.tsx, globals.css
   api/
     research/route.ts   Research Agent (streams each step)
     fit/route.ts        Fit Agent + code checks (streams each step)
-    content/route.ts    Content step (email + slides) + product check
+    content/route.ts    personas / email / slides (one part per call) + product check
     status/route.ts     which API keys are configured (never returns them)
 lib/
   agents/research.ts    the research loop, citation check, fallbacks
   agents/fit.ts         the retrieval loop, grounding/evidence/expansion checks
-  agents/content.ts     one generation + template fallback
+  agents/content.ts     personas, email, slides: one generation each + template fallback
   catalogue.ts          REAL product cards, BM25 retrieval, grounding check
   demo/world.ts         DEMO MODE: two fictional companies + simulated web pages
   llm.ts                Groq client with retry + model fallback
@@ -82,7 +90,7 @@ Be honest about which one you're showing: the trace labels every step
 | Groq rate limit (429) | waits the suggested time, retries, then tries the next model in `GROQ_FALLBACK_MODELS` |
 | Groq down mid-research (live) | falls back to the fixed 2-search pipeline, labelled on screen |
 | Groq down at Fit (live) | code-only matching by retrieval, every fit marked **low** confidence |
-| Groq down at Content | template email + slides from the approved fits, with a warning |
+| Groq down at personas / email / slides | template version from the approved fits, with a warning |
 | Groq unavailable (demo) | scripted driver takes over from the step it reached |
 | Tavily missing/out of quota | no web evidence; the brief is marked **evidence thin**, never padded from model memory |
 | Slow APIs | hard step caps + a 35 s agent time budget (Vercel limit is 60 s) |
